@@ -1,0 +1,58 @@
+name: Create Release Asset
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag (for example v1.0.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package-and-upload:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Resolve and validate tag
+        id: tag
+        env:
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -eu
+          TAG="${EVENT_TAG:-$INPUT_TAG}"
+          printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+(\.[0-9]+)?$'
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+          persist-credentials: false
+
+      - name: Package GateUi source bundle
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -eu
+          SRC="example/CHIPiOSIntegration/CHIPiOSIntegration/GateUi"
+          test -f "$SRC/GateUi.xcodeproj/project.pbxproj"
+          rm -rf stage
+          mkdir -p stage
+          cp -R "$SRC" stage/GateUi
+          find stage -name '.DS_Store' -delete
+          find stage -type d -name xcuserdata -prune -exec rm -rf {} +
+          (cd stage && zip -qr "../GateUi-${TAG}.zip" GateUi)
+          unzip -l "GateUi-${TAG}.zip" | head -20
+
+      - name: Upload release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: gh release upload "$TAG" "GateUi-${TAG}.zip" --clobber
