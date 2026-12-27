@@ -111,7 +111,7 @@ class GateWebViewController: UIViewController, WKNavigationDelegate {
               let targetHost = target.host?.lowercased(),
               let candidateHost = candidate.host?.lowercased(),
               targetHost == candidateHost,
-              target.port == candidate.port else {
+              effectivePort(target) == effectivePort(candidate) else {
             return false
         }
 
@@ -127,6 +127,20 @@ class GateWebViewController: UIViewController, WKNavigationDelegate {
             }
         }
         return true
+    }
+
+    private static func effectivePort(_ components: URLComponents) -> Int? {
+        if let port = components.port {
+            return port
+        }
+        switch components.scheme?.lowercased() {
+        case "https":
+            return 443
+        case "http":
+            return 80
+        default:
+            return nil
+        }
     }
 
     private static func normalizedPath(_ components: URLComponents) -> String {
