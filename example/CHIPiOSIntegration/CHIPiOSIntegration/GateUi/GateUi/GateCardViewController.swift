@@ -242,40 +242,66 @@ class GateCardViewController: UIViewController, UITextFieldDelegate {
     
     @objc func continueTapped(_ sender: UIButton) {
         errorLabel.isHidden = true
-        
-        if let cardText = self.cardField.text {
-            if !CCValidator.validate(creditCardNumber: cardText) {
-                cardField.becomeFirstResponder()
-                errorLabel.isHidden = false
-                return
-            }
-        }
-        
-        if let nameText = self.nameField.text,
-            nameText.count == 0 {
-            nameField.becomeFirstResponder()
+        nameErrorLabel.isHidden = true
+
+        guard let cardText = self.cardField.text,
+              CCValidator.validate(creditCardNumber: cardText) else {
+            cardField.becomeFirstResponder()
             errorLabel.isHidden = false
             return
         }
-        
-        if let expireText = self.expireField.text,
-            expireText.count < 5 {
+
+        guard let nameText = self.nameField.text,
+              self.isValidCardholderName(nameText) else {
+            nameField.becomeFirstResponder()
+            nameErrorLabel.isHidden = false
+            return
+        }
+
+        guard let expireText = self.expireField.text,
+              self.isValidExpiry(expireText) else {
             expireField.becomeFirstResponder()
             errorLabel.isHidden = false
             return
         }
-        
-        if let cvcText = self.cvcField.text,
-            cvcText.count < 3 {
+
+        guard let cvcText = self.cvcField.text,
+              self.isValidCvc(cvcText) else {
             cvcField.becomeFirstResponder()
             errorLabel.isHidden = false
             return
         }
-        
+
         let vc = GateWebViewController()
-        vc.card = GateSdkCard(cardNumber: cardField.text ?? "", cardHolder: nameField.text ?? "", expire: expireField.text ?? "", cvc: cvcField.text ?? "")
-        vc.url = GateUi.redirectUrl ?? ""
+        vc.card = GateSdkCard(cardNumber: cardText, cardHolder: nameText, expire: expireText, cvc: cvcText)
+        vc.url = GateUi.postUrl ?? ""
         self.navigationController?.pushViewController(vc, animated: true)
+    }
+
+    func isValidCardholderName(_ value: String) -> Bool {
+        guard !value.isEmpty, value.count <= 30 else {
+            return false
+        }
+        let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz '.-")
+        return value.unicodeScalars.allSatisfy { allowed.contains($0) }
+    }
+
+    func isValidExpiry(_ value: String) -> Bool {
+        let parts = value.split(separator: "/", omittingEmptySubsequences: false)
+        return parts.count == 2
+            && parts[0].count == 2
+            && parts[1].count == 2
+            && isValidDigits(String(parts[0]))
+            && isValidDigits(String(parts[1]))
+    }
+
+    func isValidCvc(_ value: String) -> Bool {
+        return (value.count == 3 || value.count == 4) && isValidDigits(value)
+    }
+
+    func isValidDigits(_ value: String) -> Bool {
+        let nonDigits = CharacterSet(charactersIn: "0123456789").inverted
+        return !value.isEmpty && value.rangeOfCharacter(from: nonDigits) == nil
     }
     
     func updateCardIcon() {
@@ -316,8 +342,8 @@ class GateCardViewController: UIViewController, UITextFieldDelegate {
         } else if textField == self.cardField {
             self.updateCardIcon()
         } else if textField == self.nameField {
-            let regex = try! NSRegularExpression(pattern: "[^A-Za-z '.-]+", options: [])
-            self.nameErrorLabel.isHidden = regex.firstMatch(in: self.nameField.text ?? "", options: [], range: NSMakeRange(0, self.nameField.text?.count ?? 0)) == nil
+            let nameText = self.nameField.text ?? ""
+            self.nameErrorLabel.isHidden = nameText.isEmpty || self.isValidCardholderName(nameText)
         }
     }
     
@@ -349,7 +375,8 @@ class GateCardViewController: UIViewController, UITextFieldDelegate {
         let substringToReplace = textFieldText[rangeOfTextToReplace]
         let count = textFieldText.count - substringToReplace.count + string.count
         if textField == nameField {
-            return count <= 30
+            let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz '.-")
+            return count <= 30 && string.unicodeScalars.allSatisfy { allowed.contains($0) }
         }
         if textField == cardField {
             if count <= 23 {

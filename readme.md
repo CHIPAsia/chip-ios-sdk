@@ -2,7 +2,7 @@
 Our iOS Mobile SDK helps you integrate with CHIP payment into your iOS application. It redirects the application to payment page.
 
 ## Prerequisite
-You are required to set **Brand ID** and **Secret Key** from your Developer section by logging in to your account.
+The example uses placeholder **Brand ID** and **Secret Key** values for local demonstration only. Never embed a live Secret Key in a shipped app; create the purchase and fetch payment methods on your backend with the Secret Key, then pass only the purchase response to the app.
 
 ## Installation
 1. Download [CHIP iOS SDK](https://github.com/CHIPAsia/chip-ios-sdk/releases).
